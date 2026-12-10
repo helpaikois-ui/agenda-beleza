@@ -274,8 +274,12 @@ const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addD=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return ymd(d)};
 const toM=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+// Fim do expediente em minutos a partir da meia-noite do dia de trabalho. Fim antes do começo = dia seguinte (ex.: 6h às 1h vira 360 a 1500).
+const endM=()=>{const s=toM(D.start),e=toM(D.end);return e<=s?e+1440:e};
+// Dia e minuto reais de um atendimento que começa depois da meia-noite (t >= 1440 fica guardado no dia em que o expediente começou).
+const real=a=>a.t>=1440?{k:addD(a.date,1),t:a.t-1440}:{k:a.date,t:a.t};
 const hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
-const hh=m=>{const h=Math.floor(m/60),mi=m%60;return mi?`${h}h${pad(mi)}`:`${h}h`};
+const hh=m=>{const h=Math.floor(m/60)%24,mi=m%60;return mi?`${h}h${pad(mi)}`:`${h}h`};
 const dur=m=>m<60?`${m} min`:(m%60?`${Math.floor(m/60)}h${pad(m%60)}`:`${m/60}h`);
 const DW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const DWL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
@@ -358,15 +362,16 @@ function liCli(c,extra){return `<button class="li" data-act="cli" data-k="${esc(
 const isOpen=k=>D.days.includes(parse(k).getDay());
 function occ(k,skip,pz){const wd=parse(k).getDay(),o=[],g=pz?(+D.gap||0):0;
   D.ap.forEach(a=>{if(a.date===k&&!GONE(a)&&a.id!==skip)o.push([a.t,a.t+a.d+g,'a',a])});
+  if(pz){const pk=addD(k,-1);D.ap.forEach(a=>{if(a.date===pk&&!GONE(a)&&a.id!==skip&&a.t+a.d+g>1440)o.push([a.t-1440,a.t+a.d+g-1440,'a',a])})}
   D.bl.forEach(b=>{if(b.date===k||(b.wd!=null&&b.wd===wd))o.push([toM(b.f),toM(b.to),'b',b])});
   const L=D.lunch;if(L&&L.f&&L.to&&toM(L.to)>toM(L.f))o.push([toM(L.f),toM(L.to),'b',{id:'almoco',m:'Almoço',f:L.f,to:L.to}]);
   return o.sort((x,y)=>x[0]-y[0])}
-function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=toM(D.end),o=occ(k,skip,1),g=+D.gap||0,r=[];
+function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=endM(),o=occ(k,skip,1),g=+D.gap||0,r=[];
   d=Math.max(5,+d||0);const lim=k===today()?nowM():-1;let t=s;
   while(t+d<=e){const x=o.find(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1]);if(x){t=x[1];continue}if(t>lim)r.push(t);t+=d+g}
   return r}
 function nextFree(d,n){const r=[];for(let i=0;i<90&&r.length<n;i++){const k=addD(today(),i);for(const t of slots(k,d)){r.push({k,t});if(r.length>=n)break}}return r}
-function gaps(k){if(!isOpen(k)||k<today())return[];let s=toM(D.start);const e=toM(D.end);if(k===today())s=Math.max(s,Math.ceil(nowM()/30)*30);
+function gaps(k){if(!isOpen(k)||k<today())return[];let s=toM(D.start);const e=endM();if(k===today())s=Math.max(s,Math.ceil(nowM()/30)*30);
   const g=[];occ(k,null,1).forEach(o=>{if(o[0]>s)g.push([s,Math.min(o[0],e)]);s=Math.max(s,o[1])});if(e>s)g.push([s,e]);return g.filter(x=>x[1]-x[0]>=30)}
 function fits(k,t,d,skip){const g=+D.gap||0;return !occ(k,skip,1).some(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1])}
 const svMin=()=>D.sv.length?Math.min(...D.sv.map(s=>+s.d||60)):60;
@@ -403,11 +408,11 @@ function liAp(a){return `<button class="li" data-act="ap" data-id="${a.id}"><spa
 function stTag(a){if(a.st==='andamento')return '<span class="tag t-go">Atendendo</span>';if(a.st==='atrasou')return '<span class="tag t-go">Atrasou</span>';if(a.st==='faltou')return '<span class="tag t-no">Faltou</span>';if(a.st==='cancelado')return '<span class="tag t-no">Cancelou</span>';if(D.fin&&a.pg)return payTag(a);if(a.st==='feito')return D.fin?'<span class="tag t-pen">Receber</span>':'<span class="tag t-ok">Feito</span>';return ''}
 function assina(t){const g=D.sig==null?SIG:String(D.sig);t=String(t||'')+(g.trim()?'\n\n'+g:'');
   return t.replace(/\{profissional\}/g,(D.name||'').trim()).replace(/\{estudio\}/g,(D.studio||'').trim()).replace(/[ \t,]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim()}
-function fill(t,a){return assina(t).replace(/\{nome\}/g,a.n.split(' ')[0]).replace(/\{data\}/g,dMsg(a.date)).replace(/\{hora\}/g,hh(a.t)).replace(/\{servico\}/g,svOf(a.sv).n.toLowerCase())}
-function vagasTxt(list,sv){return assina(D.tp.vagas).replace(/\{servico\}/g,sv?svOf(sv).n.toLowerCase():'o seu atendimento').replace(/\{vagas\}/g,list.map(x=>`• ${dMsg(x.k)} às ${hh(x.t)}`).join('\n'))}
+function fill(t,a){return assina(t).replace(/\{nome\}/g,a.n.split(' ')[0]).replace(/\{data\}/g,dMsg(real(a).k)).replace(/\{hora\}/g,hh(a.t)).replace(/\{servico\}/g,svOf(a.sv).n.toLowerCase())}
+function vagasTxt(list,sv){return assina(D.tp.vagas).replace(/\{servico\}/g,sv?svOf(sv).n.toLowerCase():'o seu atendimento').replace(/\{vagas\}/g,list.map(x=>`• ${dMsg(real({date:x.k,t:x.t}).k)} às ${hh(x.t)}`).join('\n'))}
 
 V.dia=()=>{const k=dk,d=parse(k),mon=addD(k,-((d.getDay()+6)%7));
-  const o=occ(k),g=gaps(k);let s=toM(D.start),e=toM(D.end);o.forEach(x=>{s=Math.min(s,x[0]);e=Math.max(e,x[1])});s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;
+  const o=occ(k),g=gaps(k);let s=toM(D.start),e=endM();o.forEach(x=>{s=Math.min(s,x[0]);e=Math.max(e,x[1])});s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;
   const PX=1.15,y=m=>(m-s)*PX;let h='';
   for(let m=s;m<=e;m+=60)h+=`<div class="hr" style="top:${y(m)}px"><span>${hh(m)}</span></div>`;
   o.forEach(([a0,a1,t,x])=>{const H=(a1-a0)*PX,sm=H<50?' sm':'';
@@ -422,9 +427,9 @@ V.dia=()=>{const k=dk,d=parse(k),mon=addD(k,-((d.getDay()+6)%7));
   ${(()=>{const G=D.ap.filter(a=>a.date===k&&GONE(a)).sort((x,y)=>x.t-y.t);return G.length?`<section class="card"><span class="lab">Faltas e cancelamentos</span>${G.map(liAp).join('')}</section>`:''})()}`};
 
 V.semana=()=>{const d=parse(dk),mon=addD(dk,-((d.getDay()+6)%7)),ks=[0,1,2,3,4,5,6].map(i=>addD(mon,i));
-  const s=toM(D.start),e=toM(D.end),H0=Math.floor(s/60),H1=Math.ceil(e/60),tk=today();let tot=0;
+  const s=toM(D.start),e=endM(),H0=Math.floor(s/60),H1=Math.ceil(e/60),tk=today();let tot=0;
   let g='<div></div>'+ks.map(k=>{const q=parse(k),n=slots(k,defD()).length;tot+=n;return `<button class="dh ${k===tk?'td':''} ${k<tk?'past':''}" data-act="dayk" data-k="${k}">${DW[q.getDay()]}<b>${q.getDate()}</b><span class="fc">${!isOpen(k)?'':k<tk?'':n||'cheio'}</span></button>`}).join('');
-  for(let h=H0;h<H1;h++){g+=`<div class="h">${h}h</div>`;ks.forEach(k=>{const a0=Math.max(h*60,s),a1=Math.min(h*60+60,e),o=occ(k);let cls='c-off';
+  for(let h=H0;h<H1;h++){g+=`<div class="h">${h%24}h</div>`;ks.forEach(k=>{const a0=Math.max(h*60,s),a1=Math.min(h*60+60,e),o=occ(k);let cls='c-off';
     if(isOpen(k)&&a1>a0){let bu=0,bl=0;o.forEach(x=>{const ov=Math.max(0,Math.min(a1,x[1])-Math.max(a0,x[0]));if(x[2]==='a')bu+=ov;else bl+=ov});
       const r=(bu+bl)/(a1-a0);cls=bl>=(a1-a0)/2?'c-blk':r>=1?'c-full':r>0?'c-part':''}
     g+=`<button class="c ${cls} ${k<tk?'past':''}" data-act="dayk" data-k="${k}" aria-label="${DWL[parse(k).getDay()]} ${h}h"></button>`})}
@@ -439,7 +444,7 @@ V.mes=()=>{const d=parse(dk),y=d.getFullYear(),m=d.getMonth(),f=new Date(y,m,1),
   let tv=0,tc=0;
   for(let i=1;i<=n;i++){const k=ymd(new Date(y,m,i));
     if(!isOpen(k)){c+=`<button class="md off ${k<tk?'past':''} ${k===tk?'td':''}" data-act="dayk" data-k="${k}">${i}<em class="z">folga</em></button>`;continue}
-    const o=occ(k),tot=toM(D.end)-toM(D.start),used=o.reduce((s,x)=>s+Math.max(0,x[1]-x[0]),0),pc=Math.min(100,Math.round(used/tot*100)),v=slots(k,defD()).length;
+    const o=occ(k),tot=endM()-toM(D.start),used=o.reduce((s,x)=>s+Math.max(0,x[1]-x[0]),0),pc=Math.min(100,Math.round(used/tot*100)),v=slots(k,defD()).length;
     tc+=D.ap.filter(a=>a.date===k&&!GONE(a)).length;if(k>=tk)tv+=v;
     c+=`<button class="md ${k<tk?'past':''} ${k===tk?'td':''}" data-act="dayk" data-k="${k}">${i}<span class="bar"><i style="width:${pc}%"></i></span>${k<tk?'':`<em class="${v?'':'z'}">${v?v+' vaga'+(v>1?'s':''):'cheio'}</em>`}</button>`}
   return `<div class="nav3"><button class="ib" data-act="mnav" data-n="-1" aria-label="Mês anterior">${IC.l}</button><span class="t">${MOL[m]} ${y}</span><button class="ib" data-act="mnav" data-n="1" aria-label="Próximo mês">${IC.r}</button></div>
@@ -486,7 +491,7 @@ V.ajustes=()=>`
  <label class="f">Nome do estúdio<input data-f="studio" value="${esc(D.studio||'')}" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label><label class="f">Seu nome<input data-f="name" value="${esc(D.name)}"></label></section>
 <section class="card sec"><h3>Cor do aplicativo</h3><p class="h">Escolha uma cor pronta ou toque na gotinha para usar qualquer cor. O texto dos botões fica claro ou escuro sozinho para dar leitura.</p>
  <div class="cores">${CORES.map(([n,c])=>`<button class="cor ${corAtual()===c?'on':''}" data-act="cor" data-v="${c}" aria-label="Cor ${n}"><i style="background:${c}"></i>${n}</button>`).join('')}<label class="cor gota ${CORES.some(x=>x[1]===corAtual())?'':'on'}"><i>${IC.gota}<input type="color" data-cor="1" value="${corAtual()}" aria-label="Escolher outra cor"></i>Outra cor</label></div></section>
-<section class="card sec"><h3>Horário de atendimento</h3><div class="g2"><label class="f">Começo<input type="time" data-f="start" value="${D.start}"></label><label class="f">Fim<input type="time" data-f="end" value="${D.end}"></label></div>
+<section class="card sec"><h3>Horário de atendimento</h3><div class="g2"><label class="f">Começo<input type="time" data-f="start" value="${D.start}"></label><label class="f">Fim<input type="time" data-f="end" value="${D.end}"></label></div>${endM()>1440?`<p class="h">Passa da meia-noite: vai até ${hh(endM())} do dia seguinte. Os atendimentos depois da meia-noite ficam no dia em que o expediente começou.</p>`:''}
  <span class="lab">Horário de almoço</span><p class="h">Vale para todos os dias de atendimento. Nenhuma vaga invade o almoço, e os horários recomeçam quando ele termina.</p><div class="chips"><button class="chip ${D.lunch?'':'on'}" data-act="lunch" data-v="0">Sem almoço</button><button class="chip ${D.lunch?'on':''}" data-act="lunch" data-v="1">Tenho almoço</button></div>
  ${D.lunch?`<div class="g2"><label class="f">Saio às<input type="time" data-lf="f" value="${D.lunch.f}"></label><label class="f">Volto às<input type="time" data-lf="to" value="${D.lunch.to}"></label></div>`:''}
  <span class="lab">Pausa entre uma cliente e outra</span><p class="h">Tempo livre que a agenda guarda depois de cada atendimento, para limpar a mesa ou descansar.</p><div class="chips">${[0,10,15,30,60].map(v=>`<button class="chip ${(+D.gap||0)===v?'on':''}" data-act="gap" data-v="${v}">${v?dur(v):'Sem pausa'}</button>`).join('')}</div>
@@ -565,7 +570,7 @@ function blk(k){open(`${head('Fechar horário')}<form id="fb"><div class="chips"
     D.bl.push({id:'b'+Date.now(),date:rep?null:d,wd:rep?parse(d).getDay():null,f,to:t,m:$('#bm').value.trim()});save();close();render();toast(rep?`Fechado toda ${DWL[parse(d).getDay()]}`:'Horário fechado')}}
 
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2600)}
-let nt;function notify(a){const n=$('#notif');n.dataset.id=a.id;n.innerHTML=`<span class="ap">${IC.bell.replace('<svg','<svg width="22" height="22"')}</span><span><small>Agenda · agora</small><b>${esc(a.n.split(' ')[0])} chega às ${hh(a.t)}</b><br><small>${esc(svOf(a.sv).n)} · ${rel(a.date)} · daqui a ${D.rem} min</small></span>`;n.classList.add('show');clearTimeout(nt);nt=setTimeout(()=>n.classList.remove('show'),6000)}
+let nt;function notify(a){const n=$('#notif');n.dataset.id=a.id;n.innerHTML=`<span class="ap">${IC.bell.replace('<svg','<svg width="22" height="22"')}</span><span><small>Agenda · agora</small><b>${esc(a.n.split(' ')[0])} chega às ${hh(a.t)}</b><br><small>${esc(svOf(a.sv).n)} · ${rel(real(a).k)} · daqui a ${D.rem} min</small></span>`;n.classList.add('show');clearTimeout(nt);nt=setTimeout(()=>n.classList.remove('show'),6000)}
 $('#notif').onclick=e=>{e.currentTarget.classList.remove('show');detail(e.currentTarget.dataset.id)};
 
 /* navegação */
@@ -657,7 +662,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.foto){const f=t.files&&t.files[0];if(f)reduz(f).then(u=>{D.foto=u;save();render();toast('Imagem salva')}).catch(()=>toast('Não consegui abrir essa imagem. Tente outra em JPG ou PNG.'))}
   else if(t.dataset.cor){D.cor=t.value.toLowerCase()===COR0?'':t.value.toLowerCase();tema();save();render()}
-  else if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(toM(D.end)<=toM(D.start))toast('O fim precisa ser depois do começo');save();if(t.dataset.f==='studio'){D.studio=t.value.trim();save();if(view==='inicio')render();else ttl()}if(t.dataset.f==='studio'||t.dataset.f==='name'){const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}else if(t.dataset.f!=='name')render()}
+  else if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(t.dataset.f==='start'||t.dataset.f==='end'){if(toM(D.end)===toM(D.start))toast('O fim precisa ser diferente do começo');else if(endM()>1440)toast(`Fim às ${hh(endM())} do dia seguinte`)}save();if(t.dataset.f==='studio'){D.studio=t.value.trim();save();if(view==='inicio')render();else ttl()}if(t.dataset.f==='studio'||t.dataset.f==='name'){const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}else if(t.dataset.f!=='name')render()}
   else if(t.dataset.svf){const s=D.sv.find(x=>x.id===t.dataset.id);s[t.dataset.svf]=t.dataset.svf==='n'?t.value:+String(t.value).replace(',','.')||0;save()}
   else if(t.dataset.lf&&D.lunch){if(!t.value)return;const n={...D.lunch,[t.dataset.lf]:t.value};if(toM(n.to)<=toM(n.f)){toast('A volta precisa ser depois da saída');render();return}D.lunch=n;save();render()}
   else if(t.dataset.tp){D.tp[t.dataset.tp]=t.value;save()}
@@ -668,7 +673,7 @@ document.addEventListener('input',e=>{const t=e.target;
   else if(t.dataset.sig){D.sig=t.value;const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}
   else if(t.dataset.cor)tema(t.value)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-setInterval(()=>{if(!D)return;if(view==='inicio'||view==='dia')render();const tk=today(),nm=nowM();D.ap.forEach(a=>{if(a.st==='marcado'&&a.date===tk&&a.t-nm===D.rem)notify(a)})},60000);
+setInterval(()=>{if(!D)return;if(view==='inicio'||view==='dia')render();const tk=today(),nm=nowM();D.ap.forEach(a=>{const r=real(a);if(a.st==='marcado'&&r.k===tk&&r.t-nm===D.rem)notify(a)})},60000);
 
 /* login */
 let EMAIL='';
