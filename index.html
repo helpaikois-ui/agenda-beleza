@@ -140,6 +140,15 @@ details.msgs summary svg{width:20px;height:20px;color:#1f8f55}
 .mbar div i{display:block;height:100%;background:var(--rose)}
 .mbar b{width:88px;text-align:right;white-space:nowrap}
 .pr{font-weight:800;white-space:nowrap}
+/* clientes */
+.ttlb{display:flex;align-items:center;gap:8px;max-width:100%;font:inherit;color:inherit;text-align:left}
+.ttlb .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ttlb .pill{flex:none;display:inline-flex;align-items:center;gap:4px;font:800 12px/1 system-ui,sans-serif;color:var(--rose);background:var(--rose2);padding:6px 9px;border-radius:99px}
+.ttlb .pill svg{width:14px;height:14px}
+.cres{background:var(--rose2);border-radius:14px;padding:10px 12px;margin:-4px 0 14px;display:flex;gap:10px;align-items:center;font-size:14px;width:100%;text-align:left}
+.cres b{display:block}.cres small{color:var(--mute);font-weight:600}
+.cnt{font-size:13px;font-weight:700;color:var(--mute);text-align:right;white-space:nowrap}
+.svc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.svc span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--rose2)}
 /* ajustes */
 .sec h3{margin:0 0 10px;font:600 19px/1.2 Fraunces,serif}
 .sec p.h{margin:-4px 0 12px;font-size:14px;color:var(--mute)}
@@ -273,14 +282,16 @@ l:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentCo
 r:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>'};
 
 /* dados de exemplo */
-const TP={conf:'Oi, {nome}! Seu horário está confirmado: {servico}, {data} às {hora}. Qualquer imprevisto me avisa, tá? Beijo!',
+const TP={conf:'Oi, {nome}! Seu horário está confirmado: {servico}, {data} às {hora}. Qualquer imprevisto me avisa, tá?',
 lemb:'Oi, {nome}! Passando para lembrar do seu horário {data} às {hora} ({servico}). Te espero!',
 obg:'{nome}, obrigada pela preferência! Amei cuidar de você hoje. Quando quiser agendar de novo é só me chamar por aqui.',
 vagas:'Oi! Tenho estas vagas para {servico}:\n{vagas}\nQual fica melhor pra você?'};
+const OLDCONF='Oi, {nome}! Seu horário está confirmado: {servico}, {data} às {hora}. Qualquer imprevisto me avisa, tá? Beijo!';
+const SIG='Beijos, {profissional}\n{estudio}';
 const ST=[['marcado','Agendada','pen'],['atrasou','Atrasou','go'],['andamento','Em atendimento','go'],['feito','Atendida','ok'],['faltou','Faltou','no'],['cancelado','Cancelou','no']];
 const TPN={conf:'Confirmação',lemb:'Lembrete',obg:'Agradecimento',vagas:'Enviar vagas'};
 function seed(){
-  const D={name:'Juliana',studio:'',gap:0,start:'09:00',end:'19:00',step:60,rem:30,days:[2,3,4,5,6],fin:true,chk:true,tp:{...TP},
+  const D={name:'Juliana',studio:'',gap:0,sig:SIG,start:'09:00',end:'19:00',step:60,rem:30,days:[2,3,4,5,6],fin:true,chk:true,tp:{...TP},
   sv:[{id:'s1',n:'Pé',d:30,p:35},{id:'s2',n:'Mão',d:30,p:35},{id:'s3',n:'Pé e mão',d:60,p:65},{id:'s4',n:'Esmaltação em gel',d:60,p:70},{id:'s5',n:'Manutenção do alongamento',d:60,p:100},{id:'s6',n:'Mão com alongamento em gel',d:90,p:150}],bl:[],ap:[]};
   let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   const N=['Carla Mendes','Fernanda Lima','Patrícia Souza','Aline Rocha','Bruna Alves','Daniela Costa','Marcela Dias','Renata Gomes','Tatiane Reis','Vanessa Prado','Camila Torres','Larissa Nunes','Priscila Melo','Simone Araújo','Débora Faria','Elaine Ramos'];
@@ -313,6 +324,23 @@ const GONE=a=>a.st==='cancelado'||a.st==='faltou';
 const paidOf=a=>a.pg?(a.vp!=null?+a.vp:+a.p):0;
 const num=v=>+String(v).replace(/[^\d,.-]/g,'').replace(',','.')||0;
 const payTag=a=>{const v=paidOf(a);return v>=a.p&&a.pg?'<span class="tag t-ok">Pago</span>':v>0?'<span class="tag t-go">Sinal '+brl(v)+'</span>':'<span class="tag t-pen">Pendente</span>'};
+/* clientes: tudo vem dos atendimentos já salvos */
+const nk=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const pk=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length>11&&d.startsWith('55'))d=d.slice(2);return d.length>=8?d:''};
+const feitoA=a=>!GONE(a)&&(a.st==='feito'||a.date<today());
+function cliIdx(){const byName={},M={},y=today().slice(0,4),tk=today();
+  const L=(D.ap||[]).filter(a=>a&&a.n).slice().sort((x,z)=>String(x.date).localeCompare(String(z.date))||x.t-z.t);
+  L.forEach(a=>{const p=pk(a.ph);if(p)byName[nk(a.n)]='p'+p});
+  const keyOf=a=>{const p=pk(a.ph);return p?'p'+p:(byName[nk(a.n)]||'n'+nk(a.n))};
+  L.forEach(a=>{const k=keyOf(a);const c=M[k]||(M[k]={k,n:a.n,ph:'',ap:[],cntY:0,cntT:0,paidY:0,paidT:0,last:null,next:null,sv:{}});
+    c.n=a.n;if(pk(a.ph))c.ph=a.ph;c.ap.push(a);if(GONE(a))return;
+    const v=paidOf(a);c.paidT+=v;if(String(a.date).slice(0,4)===y)c.paidY+=v;
+    if(feitoA(a)){c.cntT++;if(String(a.date).slice(0,4)===y)c.cntY++;c.last=a;const n=svOf(a.sv).n;c.sv[n]=(c.sv[n]||0)+1}
+    else if(a.date>=tk&&!c.next)c.next=a});
+  return{M,keyOf,list:Object.values(M).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'))}}
+const cliOf=a=>{const I=cliIdx();return I.M[I.keyOf(a)]};
+const ICP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg>';
+function liCli(c,extra){return `<button class="li" data-act="cli" data-k="${esc(c.k)}"><span class="gr"><span class="nm">${esc(c.n)}</span><small>${c.ph?esc(fone(c.ph)):'sem WhatsApp'}${c.last?' · última vez '+dLab(c.last.date):c.next?' · marcada '+dLab(c.next.date):''}</small></span><span class="cnt">${extra||`${c.cntY} no ano${D.fin?'<br>'+brl(c.paidY):''}`}</span></button>`}
 const isOpen=k=>D.days.includes(parse(k).getDay());
 function occ(k,skip,pz){const wd=parse(k).getDay(),o=[],g=pz?(+D.gap||0):0;
   D.ap.forEach(a=>{if(a.date===k&&!GONE(a)&&a.id!==skip)o.push([a.t,a.t+a.d+g,'a',a])});
@@ -331,7 +359,7 @@ const minDur=()=>Math.min(...D.sv.map(s=>s.d),D.step);
 
 /* estado */
 let view='inicio',dk=today(),homeSv='',fper='mes';
-const TT={inicio:'Início',dia:'Dia',semana:'Semana',mes:'Mês',financeiro:'Financeiro',ajustes:'Ajustes'};
+const TT={inicio:'Início',clientes:'Clientes',dia:'Dia',semana:'Semana',mes:'Mês',financeiro:'Financeiro',ajustes:'Ajustes'};
 const V={};
 
 V.inicio=()=>{const d=new Date(),dur0=homeSv?svOf(homeSv).d:D.step,nx=nextFree(dur0,6),f=nx[0];
@@ -357,8 +385,10 @@ V.inicio=()=>{const d=new Date(),dur0=homeSv?svOf(homeSv).d:D.step,nx=nextFree(d
    ${hojeAp.length?hojeAp.map(liAp).join(''):`<p class="empty" style="padding:16px 0">${isOpen(tk)?'Nenhuma cliente marcada hoje.':'Hoje é dia sem atendimento.'}</p>`}</section>`};
 function liAp(a){return `<button class="li" data-act="ap" data-id="${a.id}"><span class="tm">${hh(a.t)}</span><span class="gr"><span class="nm">${esc(a.n)}</span><small>${esc(svOf(a.sv).n)} · ${dur(a.d)}</small></span>${stTag(a)}</button>`}
 function stTag(a){if(a.st==='andamento')return '<span class="tag t-go">Atendendo</span>';if(a.st==='atrasou')return '<span class="tag t-go">Atrasou</span>';if(a.st==='faltou')return '<span class="tag t-no">Faltou</span>';if(a.st==='cancelado')return '<span class="tag t-no">Cancelou</span>';if(D.fin&&a.pg)return payTag(a);if(a.st==='feito')return D.fin?'<span class="tag t-pen">Receber</span>':'<span class="tag t-ok">Feito</span>';return ''}
-function fill(t,a){return String(t).replace(/\{nome\}/g,a.n.split(' ')[0]).replace(/\{data\}/g,dMsg(a.date)).replace(/\{hora\}/g,hh(a.t)).replace(/\{servico\}/g,svOf(a.sv).n.toLowerCase())}
-function vagasTxt(list,sv){return D.tp.vagas.replace(/\{servico\}/g,sv?svOf(sv).n.toLowerCase():'o seu atendimento').replace(/\{vagas\}/g,list.map(x=>`• ${dMsg(x.k)} às ${hh(x.t)}`).join('\n'))}
+function assina(t){const g=D.sig==null?SIG:String(D.sig);t=String(t||'')+(g.trim()?'\n\n'+g:'');
+  return t.replace(/\{profissional\}/g,(D.name||'').trim()).replace(/\{estudio\}/g,(D.studio||'').trim()).replace(/[ \t,]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim()}
+function fill(t,a){return assina(t).replace(/\{nome\}/g,a.n.split(' ')[0]).replace(/\{data\}/g,dMsg(a.date)).replace(/\{hora\}/g,hh(a.t)).replace(/\{servico\}/g,svOf(a.sv).n.toLowerCase())}
+function vagasTxt(list,sv){return assina(D.tp.vagas).replace(/\{servico\}/g,sv?svOf(sv).n.toLowerCase():'o seu atendimento').replace(/\{vagas\}/g,list.map(x=>`• ${dMsg(x.k)} às ${hh(x.t)}`).join('\n'))}
 
 V.dia=()=>{const k=dk,d=parse(k),mon=addD(k,-((d.getDay()+6)%7));
   const o=occ(k),g=gaps(k);let s=toM(D.start),e=toM(D.end);o.forEach(x=>{s=Math.min(s,x[0]);e=Math.max(e,x[1])});s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;
@@ -399,7 +429,25 @@ V.mes=()=>{const d=parse(dk),y=d.getFullYear(),m=d.getMonth(),f=new Date(y,m,1),
   return `<div class="nav3"><button class="ib" data-act="mnav" data-n="-1" aria-label="Mês anterior">${IC.l}</button><span class="t">${MOL[m]} ${y}</span><button class="ib" data-act="mnav" data-n="1" aria-label="Próximo mês">${IC.r}</button></div>
   <div class="mo">${c}</div>
   <div class="stats" style="margin-top:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="stat"><b>${tc}</b><span>atendimentos no mês</span></div><div class="stat"><b style="color:var(--rose)">${tv}</b><span>vagas ainda livres</span></div></div>
-  <p class="note">A barrinha mostra o quanto o dia está ocupado. Toque num dia para ver os horários.</p>`};
+  <p class="note">A barrinha mostra o quanto o dia está ocupado. Toque num dia para ver os horários.</p>
+  ${(()=>{const I=cliIdx(),p=`${y}-${pad(m+1)}`,Q={};D.ap.forEach(a=>{if(String(a.date).startsWith(p)&&!GONE(a)){const k=I.keyOf(a);Q[k]=(Q[k]||0)+1}});const ks=Object.keys(Q).filter(k=>I.M[k]).sort((a,b)=>I.M[a].n.localeCompare(I.M[b].n,'pt-BR'));
+    return ks.length?`<section class="card" style="margin-top:14px"><span class="lab">Clientes de ${MOL[m].toLowerCase()} (${ks.length})</span>${ks.map(k=>{const c=I.M[k];return liCli(c,`${Q[k]} no mês<br>${c.cntY} no ano${D.fin?' · '+brl(c.paidY):''}`)}).join('')}</section>`:''})()}`};
+
+V.clientes=()=>{const I=cliIdx(),y=today().slice(0,4);
+  if(!I.list.length)return `<div class="empty"><b>Nenhuma cliente ainda</b>Cada cliente que você agendar aparece aqui sozinha, com telefone e histórico.<br><br><button class="btn" data-act="new" data-k="${today()}">+ Agendar</button></div>`;
+  return `<label class="f" style="margin-bottom:12px">Buscar cliente<input id="cq" type="search" placeholder="Nome ou telefone" autocomplete="off"></label>
+  <p class="lab" id="cqn" style="margin:0 0 6px">${I.list.length} cliente${I.list.length>1?'s':''} · números de ${y}</p>
+  <section class="card" id="cql">${I.list.map(c=>liCli(c)).join('')}</section>
+  <p class="note">O histórico começa no primeiro atendimento marcado aqui no app.</p>`};
+function cliSheet(k){const I=cliIdx(),c=I.M[k];if(!c)return close();const y=today().slice(0,4),H=c.ap.slice().reverse();
+  open(`${head(esc(c.n))}<dl class="kv"><dt>WhatsApp</dt><dd>${c.ph?esc(fone(c.ph)):'não informado'}</dd>
+  <dt>Última vez</dt><dd>${c.last?`${dLab(c.last.date)} ${String(c.last.date).slice(0,4)} · ${esc(svOf(c.last.sv).n)}`:'ainda não veio'}</dd>
+  ${c.next?`<dt>Próximo</dt><dd>${rel(c.next.date)} às ${hh(c.next.t)} · ${esc(svOf(c.next.sv).n)}</dd>`:''}</dl>
+  <div class="stats" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:14px"><div class="stat"><b>${c.cntY}</b><span>atendimentos em ${y}</span></div>${D.fin?`<div class="stat"><b style="font-size:20px">${brl(c.paidY)}</b><span>pagos em ${y}</span></div>`:`<div class="stat"><b>${c.cntT}</b><span>atendimentos no total</span></div>`}</div>
+  ${D.fin?`<p class="lab" style="margin:-6px 0 12px">Desde o começo: ${c.cntT} atendimento${c.cntT===1?'':'s'} · ${brl(c.paidT)} pagos</p>`:''}
+  ${Object.keys(c.sv).length?`<span class="lab">Serviços que já fez</span><div class="svc">${Object.entries(c.sv).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<span>${esc(n)} · ${q}x</span>`).join('')}</div>`:''}
+  <div class="btns" style="margin-bottom:14px"><button class="btn sm" data-act="newcli" data-k="${esc(c.k)}">+ Agendar para ela</button>${c.ph?`<a class="btn wa sm" target="_blank" rel="noopener" href="${wa(c.ph,'Oi, '+c.n.split(' ')[0]+'!')}">${IC.wa}WhatsApp</a>`:''}</div>
+  <span class="lab">Histórico</span>${H.map(a=>`<button class="li" data-act="ap" data-id="${a.id}"><span class="gr"><span class="nm">${dLab(a.date)} ${String(a.date).slice(0,4)}</span><small>${hh(a.t)} · ${esc(svOf(a.sv).n)}${D.fin&&!GONE(a)?' · '+brl(a.p):''}</small></span>${stTag(a)}</button>`).join('')}`)}
 
 V.financeiro=()=>{if(!D.fin)return `<div class="empty"><b>Financeiro desligado</b>Você pode usar só a marcação. Se quiser controlar o que recebe, ligue aqui.<br><br><button class="btn" data-act="enfin">Ligar financeiro</button></div>`;
   const tk=today(),d=parse(tk);let a0,a1,lab;
@@ -416,6 +464,7 @@ V.financeiro=()=>{if(!D.fin)return `<div class="empty"><b>Financeiro desligado</
 function liFin(a){return `<div class="li"><span class="gr"><button data-act="ap" data-id="${a.id}" style="text-align:left"><span class="nm">${esc(a.n)}</span><small>${dLab(a.date)} ${hh(a.t)} · ${esc(svOf(a.sv).n)}</small></button></span><span style="text-align:right"><span class="pr">${brl(a.p)}</span><br>${paidOf(a)>=a.p&&a.pg?`<button class="tag t-ok" data-act="ap" data-id="${a.id}">${esc(a.pg)} ✓</button>`:`<button class="btn sm" style="min-height:32px;margin-top:4px" data-act="ap" data-id="${a.id}">${paidOf(a)?'Receber resto':'Marcar pago'}</button>`}</span></div>`}
 
 V.ajustes=()=>`
+<button class="cres" data-go="clientes"><span class="ttlb"><span class="pill">${ICP}</span></span><span style="flex:1"><b>Suas clientes</b><small>Lista, telefone e histórico de cada uma</small></span></button>
 <section class="card sec"><h3>Seu estúdio</h3><label class="f">Nome do estúdio<input data-f="studio" value="${esc(D.studio||'')}" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label><label class="f">Seu nome<input data-f="name" value="${esc(D.name)}"></label></section>
 <section class="card sec"><h3>Horário de atendimento</h3><div class="g2"><label class="f">Começo<input type="time" data-f="start" value="${D.start}"></label><label class="f">Fim<input type="time" data-f="end" value="${D.end}"></label></div>
  <span class="lab">Pausa entre uma cliente e outra</span><p class="h">Tempo livre que a agenda guarda depois de cada atendimento, para limpar a mesa ou descansar.</p><div class="chips">${[0,10,15,30,60].map(v=>`<button class="chip ${(+D.gap||0)===v?'on':''}" data-act="gap" data-v="${v}">${v?dur(v):'Sem pausa'}</button>`).join('')}</div>
@@ -429,8 +478,10 @@ V.ajustes=()=>`
  <button class="btn ghost sm" data-act="blk" data-k="${today()}">+ Fechar horário</button></section>
 <section class="card sec"><h3>Lembrete</h3><p class="h">Aviso antes da cliente chegar.</p><div class="chips" style="padding-top:0">${[15,30,60].map(v=>`<button class="chip ${D.rem===v?'on':''}" data-act="rem" data-v="${v}">${v} min antes</button>`).join('')}</div>
  <button class="btn line sm" style="margin-top:8px" data-act="testrem">Ver como chega o lembrete</button></section>
-<section class="card sec"><h3>Mensagens prontas</h3><p class="h">Use {nome}, {data}, {hora} e {servico}. Na de vagas, {vagas} vira a lista.</p>
- ${Object.keys(TP).map(k=>`<label class="f">${TPN[k]}<textarea data-tp="${k}">${esc(D.tp[k])}</textarea></label>`).join('')}</section>
+<section class="card sec"><h3>Mensagens prontas</h3><p class="h">Use {nome}, {data}, {hora} e {servico}. Na de vagas, {vagas} vira a lista. {profissional} e {estudio} viram seu nome e o nome do estúdio.</p>
+ ${Object.keys(TP).map(k=>`<label class="f">${TPN[k]}<textarea data-tp="${k}">${esc(D.tp[k])}</textarea></label>`).join('')}
+ <label class="f">Assinatura no fim de todas as mensagens<textarea data-sig="1" style="min-height:64px" placeholder="Deixe em branco para não assinar">${esc(D.sig==null?SIG:D.sig)}</textarea></label>
+ <p class="h" style="margin-top:-4px">Fica assim: <b id="sigv" style="white-space:pre-wrap">${esc(assina('')||'sem assinatura')}</b></p></section>
 <section class="card sec"><h3>Recursos opcionais</h3>
  <button class="sw" data-act="tog" data-k="fin"><span class="gr"><b>Financeiro</b><small>Dar baixa nos pagamentos e ver o total recebido</small></span><span class="tg ${D.fin?'on':''}"></span></button>
  <button class="sw" data-act="tog" data-k="chk"><span class="gr"><b>Início de atendimento</b><small>Marcar quando a cliente chegou e quando terminou</small></span><span class="tg ${D.chk?'on':''}"></span></button></section>
@@ -443,8 +494,8 @@ function close(){ov.classList.remove('show');sheet.classList.remove('show')}
 const head=t=>`<div class="sh"><h3>${t}</h3><button class="ib" data-act="close" aria-label="Fechar">×</button></div>`;
 function form(o){const a=o.id?apOf(o.id):null,sv=a?a.sv:(o.sv||D.sv[2].id),k=a?a.date:(o.k||today());
   open(`${head(a?'Editar horário':'Novo agendamento')}<form id="fm">
-  <label class="f">Nome da cliente<input id="fn" required value="${esc(a?a.n:'')}" placeholder="Ex.: Carla Mendes" autocomplete="off"></label>
-  <label class="f">WhatsApp<input id="fp" inputmode="tel" value="${esc(a?fone(a.ph):'')}" placeholder="(11) 98765-4321"></label>
+  <label class="f">Nome da cliente<input id="fn" required value="${esc(a?a.n:(o.n||''))}" placeholder="Ex.: Carla Mendes" autocomplete="off" list="fnl"></label><datalist id="fnl">${cliIdx().list.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist>
+  <label class="f">WhatsApp<input id="fp" inputmode="tel" value="${esc(a?fone(a.ph):fone(o.ph||''))}" placeholder="(11) 98765-4321"></label>
   <label class="f">Serviço<select id="fs">${D.sv.map(s=>`<option value="${s.id}" ${s.id===sv?'selected':''}>${esc(s.n)} · ${dur(s.d)}</option>`).join('')}</select></label>
   <div class="g2"><label class="f">Dia<input type="date" id="fd" value="${k}"></label><label class="f">Horário<select id="ft"></select></label></div>
   <label class="f">Valor<input id="fv" inputmode="decimal" value="${a?a.p:svOf(sv).p}"></label>
@@ -458,6 +509,7 @@ function form(o){const a=o.id?apOf(o.id):null,sv=a?a.sv:(o.sv||D.sv[2].id),k=a?a
   fillT(a?a.t:(o.t!=null?+o.t:null));
   fs.onchange=()=>{$('#fv').value=svOf(fs.value).p;fillT()};fd.onchange=()=>fillT();
   $('#fp').oninput=e=>{e.target.value=fone(e.target.value)};
+  $('#fn').onchange=()=>{if($('#fp').value)return;const c=cliIdx().list.find(c=>nk(c.n)===nk($('#fn').value));if(c&&c.ph)$('#fp').value=fone(c.ph)};
   $('#fm').onsubmit=e=>{e.preventDefault();const n=$('#fn').value.trim();if(!n)return $('#fn').focus();if(!ft.value)return toast('Escolha um horário livre');
     const s=svOf(fs.value),x=a||{id:'a'+Date.now(),st:'marcado',pg:''};Object.assign(x,{n,ph:$('#fp').value.replace(/\D/g,''),sv:s.id,d:s.d,date:fd.value,t:+ft.value,p:+String($('#fv').value).replace(',','.')||0});
     if(!a)D.ap.push(x);save();render();detail(x.id,a?'Horário atualizado':'Agendado! Que tal mandar a confirmação?')}}
@@ -465,7 +517,7 @@ function detail(id,msg){const a=apOf(id);if(!a)return close();const s=svOf(a.sv)
   open(`${head(esc(a.n))}${msg?`<p class="bell" style="margin-top:-4px">${esc(msg)}</p>`:''}
   <dl class="kv"><dt>Quando</dt><dd>${rel(a.date)}${rel(a.date)===dLab(a.date)?'':', '+dLab(a.date)} · ${hh(a.t)} às ${hh(a.t+a.d)}</dd><dt>Serviço</dt><dd>${esc(s.n)} (${dur(a.d)})</dd>
   <dt>WhatsApp</dt><dd>${a.ph?esc(fone(a.ph)):'não informado'}</dd>${D.fin?`<dt>Valor</dt><dd>${brl(a.p)} ${payTag(a)}</dd>`:''}
-  </dl><span class="lab">O que aconteceu?</span><div class="stg">${ST.filter(x=>D.chk||x[0]!=='andamento').map(([v,t,c])=>`<button class="chip ${a.st===v?'on '+c:''}" data-act="st" data-id="${a.id}" data-v="${v}">${t}</button>`).join('')}</div>${GONE(a)?'<p class="h" style="font-size:13px;color:var(--mute);margin:-8px 0 14px">Esse horário foi liberado na agenda.</p>':''}
+  </dl>${(()=>{const c=cliOf(a);if(!c)return '';const y=today().slice(0,4);return `<button class="cres" data-act="cli" data-k="${esc(c.k)}"><span class="ttlb"><span class="pill">${ICP}</span></span><span style="flex:1"><b>${c.cntY} atendimento${c.cntY===1?'':'s'} em ${y}${D.fin?' · '+brl(c.paidY)+' pagos':''}</b><small>${c.last&&c.last.id!==a.id?'Última vez '+dLab(c.last.date)+' · ':''}Ver ficha da cliente</small></span></button>`})()}<span class="lab">O que aconteceu?</span><div class="stg">${ST.filter(x=>D.chk||x[0]!=='andamento').map(([v,t,c])=>`<button class="chip ${a.st===v?'on '+c:''}" data-act="st" data-id="${a.id}" data-v="${v}">${t}</button>`).join('')}</div>${GONE(a)?'<p class="h" style="font-size:13px;color:var(--mute);margin:-8px 0 14px">Esse horário foi liberado na agenda.</p>':''}
   <div class="btns" style="margin-bottom:16px">${D.chk&&(a.st==='marcado'||a.st==='atrasou')?`<button class="btn" data-act="start" data-id="${a.id}">Iniciar atendimento</button>`:''}${D.chk&&a.st==='andamento'?`<button class="btn" data-act="finish" data-id="${a.id}">Finalizar</button>`:''}
   </div>${D.fin&&!GONE(a)?paySec(a):''}
   <details class="msgs"><summary>${IC.wa}Mensagens prontas para ${esc(a.n.split(' ')[0])}</summary>
@@ -496,12 +548,14 @@ $('#notif').onclick=e=>{e.currentTarget.classList.remove('show');detail(e.curren
 
 /* navegação */
 const VIEWS=Object.keys(TT);
-function render(){$('#ttl').textContent=view==='inicio'?(D.studio||'Minha agenda'):TT[view];$('#main').innerHTML=V[view]();
-  $('#gear').innerHTML=view==='ajustes'?IC.l:$('#gear').dataset.g;$('#gear').setAttribute('aria-label',view==='ajustes'?'Voltar':'Ajustes');
+const BK=['ajustes','clientes'];
+function ttl(){$('#ttl').innerHTML=view==='inicio'?`<button class="ttlb" data-go="clientes" aria-label="Abrir clientes"><span class="tx">${esc(D.studio||'Minha agenda')}</span><span class="pill">${ICP}Clientes</span></button>`:esc(TT[view])}
+function render(){ttl();$('#main').innerHTML=V[view]();
+  $('#gear').innerHTML=BK.includes(view)?IC.l:$('#gear').dataset.g;$('#gear').setAttribute('aria-label',BK.includes(view)?'Voltar':'Ajustes');
   document.querySelectorAll('#tabs [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===view))}
 $('#gear').dataset.g=$('#gear').innerHTML;
 function go(v){view=VIEWS.includes(v)?v:'inicio';if(location.hash.slice(1)!==view)history.replaceState(null,'','#'+view);render();$('#main').scrollTop=0}
-$('#gear').onclick=()=>go(view==='ajustes'?'inicio':'ajustes');
+$('#gear').onclick=()=>go(BK.includes(view)?'inicio':'ajustes');
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
 ov.onclick=close;
 
@@ -513,6 +567,8 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
   case 'hsv':homeSv=b.dataset.sv;render();break;
   case 'new':form({k:b.dataset.k,t:b.dataset.t,sv:b.dataset.sv});break;
   case 'ap':detail(id);break;
+  case 'cli':cliSheet(b.dataset.k);break;
+  case 'newcli':{const c=cliIdx().M[b.dataset.k];form({k:today(),n:c?c.n:'',ph:c?c.ph:''});break}
   case 'edit':form({id});break;
   case 'start':a.st='andamento';a.ini=Date.now();save();render();detail(id,'Atendimento iniciado');break;
   case 'finish':a.st='feito';save();render();detail(id,D.fin&&paidOf(a)<a.p?'Atendimento finalizado. Registre o pagamento logo abaixo.':'Atendimento finalizado');break;
@@ -546,9 +602,14 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
   case 'testrem':{const p=D.ap.filter(x=>x.st==='marcado'&&(x.date>today()||(x.date===today()&&x.t>=nowM()))).sort((x,y)=>x.date.localeCompare(y.date)||x.t-y.t)[0];if(p)notify(p);else toast('Nenhuma cliente marcada');break}
   case 'sair':if(b.dataset.arm){sair()}else{b.dataset.arm=1;b.textContent='Toque de novo para sair'}break}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(toM(D.end)<=toM(D.start))toast('O fim precisa ser depois do começo');save();if(t.dataset.f==='studio'){D.studio=t.value.trim();save();if(view==='inicio')render();else $('#ttl').textContent=TT[view]}else if(t.dataset.f!=='name')render()}
+  if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(toM(D.end)<=toM(D.start))toast('O fim precisa ser depois do começo');save();if(t.dataset.f==='studio'){D.studio=t.value.trim();save();if(view==='inicio')render();else ttl()}if(t.dataset.f==='studio'||t.dataset.f==='name'){const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}else if(t.dataset.f!=='name')render()}
   else if(t.dataset.svf){const s=D.sv.find(x=>x.id===t.dataset.id);s[t.dataset.svf]=t.dataset.svf==='n'?t.value:+String(t.value).replace(',','.')||0;save()}
-  else if(t.dataset.tp){D.tp[t.dataset.tp]=t.value;save()}});
+  else if(t.dataset.tp){D.tp[t.dataset.tp]=t.value;save()}
+  else if(t.dataset.sig){D.sig=t.value;save();const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='cq'){const q=nk(t.value),qd=t.value.replace(/\D/g,''),L=cliIdx().list.filter(c=>!q||nk(c.n).includes(q)||(qd&&String(c.ph||'').includes(qd)));
+    $('#cql').innerHTML=L.map(c=>liCli(c)).join('')||'<p class="empty" style="padding:14px 0">Nenhuma cliente com esse nome.</p>';$('#cqn').textContent=`${L.length} cliente${L.length===1?'':'s'}`}
+  else if(t.dataset.sig){D.sig=t.value;const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 setInterval(()=>{if(!D)return;if(view==='inicio'||view==='dia')render();const tk=today(),nm=nowM();D.ap.forEach(a=>{if(a.st==='marcado'&&a.date===tk&&a.t-nm===D.rem)notify(a)})},60000);
 
@@ -580,6 +641,7 @@ async function entrou(s){if(!s){D=null;UID=null;tela('entrar');return}
   const{data,error}=await SB.from('agenda_beleza').select('dados').eq('user_id',UID).maybeSingle();
   if(error&&!local){aviso('Sem conexão','Não consegui abrir sua agenda agora. Confira a internet e abra de novo.');UID=null;return}
   if(pend&&local)D=local;else if(data&&data.dados&&data.dados.ap)D=data.dados;else if(local&&local.ap)D=local;else{D=novo();D.name=(EMAIL.split('@')[0]||'').replace(/[._\d]+/g,' ').trim().replace(/^./,c=>c.toUpperCase());D.studio=(s.user.user_metadata&&s.user.user_metadata.estudio)||'';D.gap=0}
+  if(!D.tp)D.tp={...TP};Object.keys(TP).forEach(k=>{if(typeof D.tp[k]!=='string')D.tp[k]=TP[k]});if(D.tp.conf===OLDCONF)D.tp.conf=TP.conf;if(D.sig==null)D.sig=SIG;if(!Array.isArray(D.ap))D.ap=[];
   if(!data||pend)save();
   tela(null);go(location.hash.slice(1)||'inicio')}
 SB.auth.onAuthStateChange((ev,s)=>{
