@@ -346,38 +346,39 @@ function occ(k,skip,pz){const wd=parse(k).getDay(),o=[],g=pz?(+D.gap||0):0;
   D.ap.forEach(a=>{if(a.date===k&&!GONE(a)&&a.id!==skip)o.push([a.t,a.t+a.d+g,'a',a])});
   D.bl.forEach(b=>{if(b.date===k||(b.wd!=null&&b.wd===wd))o.push([toM(b.f),toM(b.to),'b',b])});
   return o.sort((x,y)=>x[0]-y[0])}
-function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=toM(D.end),o=occ(k,skip,1),c=new Set();
-  for(let t=s;t<e;t+=D.step)c.add(t);o.forEach(x=>{if(x[1]>=s)c.add(x[1])});
-  const lim=k===today()?nowM():-1;
-  const g=+D.gap||0;
-  return [...c].sort((a,b)=>a-b).filter(t=>t>lim&&t>=s&&t+d<=e&&!o.some(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1]))}
+function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=toM(D.end),o=occ(k,skip,1),g=+D.gap||0,r=[];
+  d=Math.max(5,+d||0);const lim=k===today()?nowM():-1;let t=s;
+  while(t+d<=e){const x=o.find(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1]);if(x){t=x[1];continue}if(t>lim)r.push(t);t+=d+g}
+  return r}
 function nextFree(d,n){const r=[];for(let i=0;i<90&&r.length<n;i++){const k=addD(today(),i);for(const t of slots(k,d)){r.push({k,t});if(r.length>=n)break}}return r}
 function gaps(k){if(!isOpen(k)||k<today())return[];let s=toM(D.start);const e=toM(D.end);if(k===today())s=Math.max(s,Math.ceil(nowM()/30)*30);
   const g=[];occ(k,null,1).forEach(o=>{if(o[0]>s)g.push([s,Math.min(o[0],e)]);s=Math.max(s,o[1])});if(e>s)g.push([s,e]);return g.filter(x=>x[1]-x[0]>=30)}
 function fits(k,t,d,skip){const g=+D.gap||0;return !occ(k,skip,1).some(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1])}
-const minDur=()=>Math.min(...D.sv.map(s=>s.d),D.step);
+const svMin=()=>D.sv.length?Math.min(...D.sv.map(s=>+s.d||60)):60;
+const defD=()=>(+D.step>0?+D.step:svMin());
+const minDur=()=>Math.min(svMin(),defD());
 
 /* estado */
 let view='inicio',dk=today(),homeSv='',fper='mes';
 const TT={inicio:'Início',clientes:'Clientes',dia:'Dia',semana:'Semana',mes:'Mês',financeiro:'Financeiro',ajustes:'Ajustes'};
 const V={};
 
-V.inicio=()=>{const d=new Date(),dur0=homeSv?svOf(homeSv).d:D.step,nx=nextFree(dur0,6),f=nx[0];
+V.inicio=()=>{if(!homeSv&&!(+D.step>0)&&D.sv.length)homeSv=D.sv.reduce((a,b)=>+b.d<+a.d?b:a).id;const d=new Date(),dur0=homeSv?svOf(homeSv).d:defD(),nx=nextFree(dur0,6),f=nx[0];
   const tk=today(),hojeAp=D.ap.filter(a=>a.date===tk&&!GONE(a)).sort((a,b)=>a.t-b.t),nm=nowM();
   const prox=D.ap.filter(a=>a.st==='marcado'&&(a.date>tk||(a.date===tk&&a.t>=nm))).sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t)[0];
   const lemb=hojeAp.find(a=>a.st==='marcado'&&a.t>=nm&&a.t-nm<=D.rem);
   const rec=hojeAp.reduce((s,a)=>s+paidOf(a),0);
-  const svName=homeSv?svOf(homeSv).n:`horário padrão (${dur(D.step)})`;
+  const svName=homeSv?svOf(homeSv).n:`horário padrão (${dur(defD())})`;
   return `${D.studio?'':`<section class="card sec"><h3>Como se chama seu estúdio?</h3><p class="h">Ele aparece no topo da agenda. Dá para mudar depois em Ajustes.</p><label class="f">Nome do estúdio<input data-f="studio" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label></section>`}<p class="hi">Olá, ${esc(D.name)}</p><h1>${DWL[d.getDay()][0].toUpperCase()+DWL[d.getDay()].slice(1)}, ${d.getDate()} de ${MOL[d.getMonth()].toLowerCase()}</h1>
   ${lemb?`<button class="bell" data-act="ap" data-id="${lemb.id}">${IC.bell}<span><b>${esc(lemb.n.split(' ')[0])} chega às ${hh(lemb.t)}</b><br><small>Lembrete: faltam ${lemb.t-nm} min · ${esc(svOf(lemb.sv).n)}</small></span></button>`:''}
   <section class="card hero"><span class="lab">Próxima vaga livre</span>
    ${f?`<div class="big">${rel(f.k)}, ${hh(f.t)}</div><div class="sub">${hh(f.t)} às ${hh(f.t+dur0)} · ${esc(svName)}</div>`:`<div class="big">Agenda cheia</div><div class="sub">Nenhuma vaga nos próximos 90 dias</div>`}
-   <div class="chips"><button class="chip ${homeSv?'':'on'}" data-act="hsv" data-sv="">Padrão ${dur(D.step)}</button>${D.sv.map(s=>`<button class="chip ${homeSv===s.id?'on':''}" data-act="hsv" data-sv="${s.id}">${esc(s.n)} · ${dur(s.d)}</button>`).join('')}</div>
+   <div class="chips">${+D.step>0?`<button class="chip ${homeSv?'':'on'}" data-act="hsv" data-sv="">Padrão ${dur(defD())}</button>`:''}${D.sv.map(s=>`<button class="chip ${homeSv===s.id?'on':''}" data-act="hsv" data-sv="${s.id}">${esc(s.n)} · ${dur(s.d)}</button>`).join('')}</div>
    ${f?`<div class="row" style="margin-top:10px"><button class="btn" data-act="new" data-k="${f.k}" data-t="${f.t}" data-sv="${homeSv}">Agendar</button><a class="btn wa" target="_blank" rel="noopener" href="${wa('',vagasTxt(nx.slice(0,4),homeSv))}">${IC.wa}Vagas</a></div>
    <div class="alt">${nx.slice(1).map(x=>`<button data-act="new" data-k="${x.k}" data-t="${x.t}" data-sv="${homeSv}">${rel(x.k)} ${hh(x.t)}</button>`).join('')}</div>`:''}
   </section>
-  <div class="stats"><div class="stat"><b>${hojeAp.length}</b><span>clientes hoje</span></div><div class="stat"><b>${slots(tk,D.step).length}</b><span>vagas hoje</span></div>
-   ${D.fin?`<div class="stat"><b style="font-size:19px">${brl(rec)}</b><span>recebido hoje</span></div>`:`<div class="stat"><b>${nextFree(D.step,99).filter(x=>x.k<=addD(tk,6)).length}</b><span>vagas em 7 dias</span></div>`}</div>
+  <div class="stats"><div class="stat"><b>${hojeAp.length}</b><span>clientes hoje</span></div><div class="stat"><b>${slots(tk,defD()).length}</b><span>vagas hoje</span></div>
+   ${D.fin?`<div class="stat"><b style="font-size:19px">${brl(rec)}</b><span>recebido hoje</span></div>`:`<div class="stat"><b>${nextFree(defD(),99).filter(x=>x.k<=addD(tk,6)).length}</b><span>vagas em 7 dias</span></div>`}</div>
   ${prox?`<section class="card"><span class="lab">Próxima cliente</span>
    <button class="li" data-act="ap" data-id="${prox.id}"><span class="tm">${hh(prox.t)}</span><span class="gr"><span class="nm">${esc(prox.n)}</span><small>${rel(prox.date)} · ${esc(svOf(prox.sv).n)} · ${dur(prox.d)}</small></span></button>
    <div class="row"><a class="btn wa sm" style="flex:1" target="_blank" rel="noopener" href="${wa(prox.ph,fill(D.tp.lemb,prox))}">${IC.wa}Mandar lembrete</a><button class="btn ghost sm" style="flex:1" data-act="ap" data-id="${prox.id}">Ver detalhes</button></div></section>`:''}
@@ -400,14 +401,14 @@ V.dia=()=>{const k=dk,d=parse(k),mon=addD(k,-((d.getDay()+6)%7));
   g.forEach(([a0,a1])=>{h+=`<button class="ev g${(a1-a0)*PX<50?' sm':''}" style="top:${y(a0)}px;height:${(a1-a0)*PX}px" data-act="new" data-k="${k}" data-t="${a0}">Livre ${hh(a0)} às ${hh(a1)} · toque para agendar</button>`});
   if(k===today()&&nowM()>s&&nowM()<e)h+=`<div class="now" style="top:${y(nowM())}px"></div>`;
   return `<div class="nav3"><button class="ib" data-act="dnav" data-n="-1" aria-label="Dia anterior">${IC.l}</button><span class="t">${rel(k)===dLab(k)?dLab(k):rel(k)+' · '+dLab(k)}</span><button class="ib" data-act="dnav" data-n="1" aria-label="Próximo dia">${IC.r}</button></div>
-  <div class="strip">${[0,1,2,3,4,5,6].map(i=>{const x=addD(mon,i),q=parse(x),n=slots(x,D.step).length;return `<button class="${x===k?'on':''} ${isOpen(x)?'':'off'}" data-act="dayk" data-k="${x}">${DW[q.getDay()]}<b>${q.getDate()}</b><i>${!isOpen(x)?'folga':x<today()?'':n?n+' vaga'+(n>1?'s':''):'cheio'}</i></button>`}).join('')}</div>
+  <div class="strip">${[0,1,2,3,4,5,6].map(i=>{const x=addD(mon,i),q=parse(x),n=slots(x,defD()).length;return `<button class="${x===k?'on':''} ${isOpen(x)?'':'off'}" data-act="dayk" data-k="${x}">${DW[q.getDay()]}<b>${q.getDate()}</b><i>${!isOpen(x)?'folga':x<today()?'':n?n+' vaga'+(n>1?'s':''):'cheio'}</i></button>`}).join('')}</div>
   <div class="row" style="margin-bottom:14px"><button class="btn sm" style="flex:1" data-act="new" data-k="${k}">+ Agendar</button><button class="btn line sm" style="flex:1" data-act="blk" data-k="${k}">Fechar horário</button></div>
   ${isOpen(k)||o.length?`<div class="tl" style="height:${(e-s)*PX+10}px">${h}</div>`:`<div class="empty"><b>Dia sem atendimento</b>Você marcou ${DWL[d.getDay()]} como folga. Dá para mudar em Ajustes.</div>`}
   ${(()=>{const G=D.ap.filter(a=>a.date===k&&GONE(a)).sort((x,y)=>x.t-y.t);return G.length?`<section class="card"><span class="lab">Faltas e cancelamentos</span>${G.map(liAp).join('')}</section>`:''})()}`};
 
 V.semana=()=>{const d=parse(dk),mon=addD(dk,-((d.getDay()+6)%7)),ks=[0,1,2,3,4,5,6].map(i=>addD(mon,i));
   const s=toM(D.start),e=toM(D.end),H0=Math.floor(s/60),H1=Math.ceil(e/60),tk=today();let tot=0;
-  let g='<div></div>'+ks.map(k=>{const q=parse(k),n=slots(k,D.step).length;tot+=n;return `<button class="dh ${k===tk?'td':''} ${k<tk?'past':''}" data-act="dayk" data-k="${k}">${DW[q.getDay()]}<b>${q.getDate()}</b><span class="fc">${!isOpen(k)?'':k<tk?'':n||'cheio'}</span></button>`}).join('');
+  let g='<div></div>'+ks.map(k=>{const q=parse(k),n=slots(k,defD()).length;tot+=n;return `<button class="dh ${k===tk?'td':''} ${k<tk?'past':''}" data-act="dayk" data-k="${k}">${DW[q.getDay()]}<b>${q.getDate()}</b><span class="fc">${!isOpen(k)?'':k<tk?'':n||'cheio'}</span></button>`}).join('');
   for(let h=H0;h<H1;h++){g+=`<div class="h">${h}h</div>`;ks.forEach(k=>{const a0=Math.max(h*60,s),a1=Math.min(h*60+60,e),o=occ(k);let cls='c-off';
     if(isOpen(k)&&a1>a0){let bu=0,bl=0;o.forEach(x=>{const ov=Math.max(0,Math.min(a1,x[1])-Math.max(a0,x[0]));if(x[2]==='a')bu+=ov;else bl+=ov});
       const r=(bu+bl)/(a1-a0);cls=bl>=(a1-a0)/2?'c-blk':r>=1?'c-full':r>0?'c-part':''}
@@ -416,14 +417,14 @@ V.semana=()=>{const d=parse(dk),mon=addD(dk,-((d.getDay()+6)%7)),ks=[0,1,2,3,4,5
   return `<div class="nav3"><button class="ib" data-act="wnav" data-n="-7" aria-label="Semana anterior">${IC.l}</button><span class="t">${p.getDate()} ${MO[p.getMonth()]} a ${u.getDate()} ${MO[u.getMonth()]}</span><button class="ib" data-act="wnav" data-n="7" aria-label="Próxima semana">${IC.r}</button></div>
   <section class="card" style="padding:12px 10px"><div class="wk">${g}</div></section>
   <div class="leg"><span><i class="c" style="height:14px;display:inline-block"></i>Livre</span><span><i class="c c-part" style="height:14px;display:inline-block"></i>Parcial</span><span><i class="c c-full" style="height:14px;display:inline-block"></i>Ocupado</span><span><i class="c c-blk" style="height:14px;display:inline-block"></i>Fechado</span></div>
-  <section class="card"><span class="lab">Vagas livres nesta semana</span><div class="big" style="color:var(--rose)">${tot}</div><span class="lab" style="font-weight:600">de ${dur(D.step)} cada. O número em cima de cada dia mostra quantas sobram. Toque num dia para abrir.</span></section>`};
+  <section class="card"><span class="lab">Vagas livres nesta semana</span><div class="big" style="color:var(--rose)">${tot}</div><span class="lab" style="font-weight:600">de ${dur(defD())} cada. O número em cima de cada dia mostra quantas sobram. Toque num dia para abrir.</span></section>`};
 
 V.mes=()=>{const d=parse(dk),y=d.getFullYear(),m=d.getMonth(),f=new Date(y,m,1),off=(f.getDay()+6)%7,n=new Date(y,m+1,0).getDate(),tk=today();
   let c=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(w=>`<div class="wd">${w}</div>`).join('')+'<div class="md o"></div>'.repeat(off);
   let tv=0,tc=0;
   for(let i=1;i<=n;i++){const k=ymd(new Date(y,m,i));
     if(!isOpen(k)){c+=`<button class="md off ${k<tk?'past':''} ${k===tk?'td':''}" data-act="dayk" data-k="${k}">${i}<em class="z">folga</em></button>`;continue}
-    const o=occ(k),tot=toM(D.end)-toM(D.start),used=o.reduce((s,x)=>s+Math.max(0,x[1]-x[0]),0),pc=Math.min(100,Math.round(used/tot*100)),v=slots(k,D.step).length;
+    const o=occ(k),tot=toM(D.end)-toM(D.start),used=o.reduce((s,x)=>s+Math.max(0,x[1]-x[0]),0),pc=Math.min(100,Math.round(used/tot*100)),v=slots(k,defD()).length;
     tc+=D.ap.filter(a=>a.date===k&&!GONE(a)).length;if(k>=tk)tv+=v;
     c+=`<button class="md ${k<tk?'past':''} ${k===tk?'td':''}" data-act="dayk" data-k="${k}">${i}<span class="bar"><i style="width:${pc}%"></i></span>${k<tk?'':`<em class="${v?'':'z'}">${v?v+' vaga'+(v>1?'s':''):'cheio'}</em>`}</button>`}
   return `<div class="nav3"><button class="ib" data-act="mnav" data-n="-1" aria-label="Mês anterior">${IC.l}</button><span class="t">${MOL[m]} ${y}</span><button class="ib" data-act="mnav" data-n="1" aria-label="Próximo mês">${IC.r}</button></div>
@@ -468,7 +469,7 @@ V.ajustes=()=>`
 <section class="card sec"><h3>Seu estúdio</h3><label class="f">Nome do estúdio<input data-f="studio" value="${esc(D.studio||'')}" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label><label class="f">Seu nome<input data-f="name" value="${esc(D.name)}"></label></section>
 <section class="card sec"><h3>Horário de atendimento</h3><div class="g2"><label class="f">Começo<input type="time" data-f="start" value="${D.start}"></label><label class="f">Fim<input type="time" data-f="end" value="${D.end}"></label></div>
  <span class="lab">Pausa entre uma cliente e outra</span><p class="h">Tempo livre que a agenda guarda depois de cada atendimento, para limpar a mesa ou descansar.</p><div class="chips">${[0,10,15,30,60].map(v=>`<button class="chip ${(+D.gap||0)===v?'on':''}" data-act="gap" data-v="${v}">${v?dur(v):'Sem pausa'}</button>`).join('')}</div>
- <span class="lab">Horário padrão</span><p class="h">Tamanho da vaga quando você não escolhe um serviço. Não é pausa.</p><div class="chips">${[30,45,60,90].map(v=>`<button class="chip ${D.step===v?'on':''}" data-act="step" data-v="${v}">${dur(v)}</button>`).join('')}</div></section>
+ <span class="lab">Horário padrão</span><p class="h">Tamanho da vaga quando você não escolhe um serviço. Sem horário padrão, a agenda usa o serviço mais curto. As vagas de cada serviço seguem a duração dele, começando no início do expediente e recomeçando depois do almoço ou de outro bloqueio.</p><div class="chips">${[0,30,45,60,90,120].map(v=>`<button class="chip ${(+D.step||0)===v?'on':''}" data-act="step" data-v="${v}">${v?dur(v):'Sem horário padrão'}</button>`).join('')}</div></section>
 <section class="card sec"><h3>Dias de atendimento</h3><p class="h">Os dias apagados ficam como folga na agenda.</p><div class="wdg">${[1,2,3,4,5,6,0].map(w=>`<button class="chip ${D.days.includes(w)?'on':''}" data-act="wd" data-v="${w}">${DW[w]}</button>`).join('')}</div></section>
 <section class="card sec"><h3>Serviços e duração</h3><p class="h">Cada serviço ocupa o tempo que você marcar aqui.</p>
  ${D.sv.map(s=>`<div class="svr"><input aria-label="Nome do serviço" data-svf="n" data-id="${s.id}" value="${esc(s.n)}"><select aria-label="Duração" data-svf="d" data-id="${s.id}">${[15,30,45,60,75,90,120,150,180,240].map(v=>`<option value="${v}" ${s.d===v?'selected':''}>${dur(v)}</option>`).join('')}</select><input aria-label="Preço" inputmode="decimal" data-svf="p" data-id="${s.id}" value="${s.p}"><button class="x" data-act="rmsv" data-id="${s.id}" aria-label="Remover">×</button></div>`).join('')}
