@@ -226,7 +226,7 @@ textarea{min-height:84px;resize:vertical;line-height:1.4}
       <p class="err" id="eErr"></p><button class="btn" type="submit">Entrar</button></form>
       <button class="lnk" data-ir="esqueci">Esqueci a senha</button><button class="lnk" data-ir="criar">Ainda não tenho conta</button></div>
     <div data-m="criar" hidden><h1>Criar conta</h1><p class="sub">Use seu e-mail e escolha uma senha com pelo menos 6 letras ou números.</p>
-      <form id="fCriar"><label>E-mail<input id="cEmail" type="email" autocomplete="email" inputmode="email" required></label><label>Senha<span class="pw"><input id="cPass" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="eye" data-for="cPass" aria-label="Mostrar senha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <form id="fCriar"><label>Nome do estúdio<input id="cStudio" autocomplete="organization" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label><label>E-mail<input id="cEmail" type="email" autocomplete="email" inputmode="email" required></label><label>Senha<span class="pw"><input id="cPass" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="eye" data-for="cPass" aria-label="Mostrar senha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" id="cErr"></p><button class="btn" type="submit">Criar conta</button></form>
       <button class="lnk" data-ir="entrar">Já tenho conta</button></div>
     <div data-m="esqueci" hidden><h1>Esqueci a senha</h1><p class="sub">Digite seu e-mail. Vamos mandar um link para você criar uma senha nova.</p>
@@ -280,7 +280,7 @@ vagas:'Oi! Tenho estas vagas para {servico}:\n{vagas}\nQual fica melhor pra voc�
 const ST=[['marcado','Agendada','pen'],['atrasou','Atrasou','go'],['andamento','Em atendimento','go'],['feito','Atendida','ok'],['faltou','Faltou','no'],['cancelado','Cancelou','no']];
 const TPN={conf:'Confirmação',lemb:'Lembrete',obg:'Agradecimento',vagas:'Enviar vagas'};
 function seed(){
-  const D={name:'Juliana',start:'09:00',end:'19:00',step:60,rem:30,days:[2,3,4,5,6],fin:true,chk:true,tp:{...TP},
+  const D={name:'Juliana',studio:'',gap:0,start:'09:00',end:'19:00',step:60,rem:30,days:[2,3,4,5,6],fin:true,chk:true,tp:{...TP},
   sv:[{id:'s1',n:'Pé',d:30,p:35},{id:'s2',n:'Mão',d:30,p:35},{id:'s3',n:'Pé e mão',d:60,p:65},{id:'s4',n:'Esmaltação em gel',d:60,p:70},{id:'s5',n:'Manutenção do alongamento',d:60,p:100},{id:'s6',n:'Mão com alongamento em gel',d:90,p:150}],bl:[],ap:[]};
   let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   const N=['Carla Mendes','Fernanda Lima','Patrícia Souza','Aline Rocha','Bruna Alves','Daniela Costa','Marcela Dias','Renata Gomes','Tatiane Reis','Vanessa Prado','Camila Torres','Larissa Nunes','Priscila Melo','Simone Araújo','Débora Faria','Elaine Ramos'];
@@ -314,18 +314,19 @@ const paidOf=a=>a.pg?(a.vp!=null?+a.vp:+a.p):0;
 const num=v=>+String(v).replace(/[^\d,.-]/g,'').replace(',','.')||0;
 const payTag=a=>{const v=paidOf(a);return v>=a.p&&a.pg?'<span class="tag t-ok">Pago</span>':v>0?'<span class="tag t-go">Sinal '+brl(v)+'</span>':'<span class="tag t-pen">Pendente</span>'};
 const isOpen=k=>D.days.includes(parse(k).getDay());
-function occ(k,skip){const wd=parse(k).getDay(),o=[];
-  D.ap.forEach(a=>{if(a.date===k&&!GONE(a)&&a.id!==skip)o.push([a.t,a.t+a.d,'a',a])});
+function occ(k,skip,pz){const wd=parse(k).getDay(),o=[],g=pz?(+D.gap||0):0;
+  D.ap.forEach(a=>{if(a.date===k&&!GONE(a)&&a.id!==skip)o.push([a.t,a.t+a.d+g,'a',a])});
   D.bl.forEach(b=>{if(b.date===k||(b.wd!=null&&b.wd===wd))o.push([toM(b.f),toM(b.to),'b',b])});
   return o.sort((x,y)=>x[0]-y[0])}
-function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=toM(D.end),o=occ(k,skip),c=new Set();
+function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=toM(D.end),o=occ(k,skip,1),c=new Set();
   for(let t=s;t<e;t+=D.step)c.add(t);o.forEach(x=>{if(x[1]>=s)c.add(x[1])});
   const lim=k===today()?nowM():-1;
-  return [...c].sort((a,b)=>a-b).filter(t=>t>lim&&t>=s&&t+d<=e&&!o.some(x=>x[0]<t+d&&t<x[1]))}
+  const g=+D.gap||0;
+  return [...c].sort((a,b)=>a-b).filter(t=>t>lim&&t>=s&&t+d<=e&&!o.some(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1]))}
 function nextFree(d,n){const r=[];for(let i=0;i<90&&r.length<n;i++){const k=addD(today(),i);for(const t of slots(k,d)){r.push({k,t});if(r.length>=n)break}}return r}
 function gaps(k){if(!isOpen(k)||k<today())return[];let s=toM(D.start);const e=toM(D.end);if(k===today())s=Math.max(s,Math.ceil(nowM()/30)*30);
-  const g=[];occ(k).forEach(o=>{if(o[0]>s)g.push([s,Math.min(o[0],e)]);s=Math.max(s,o[1])});if(e>s)g.push([s,e]);return g.filter(x=>x[1]-x[0]>=30)}
-function fits(k,t,d,skip){return !occ(k,skip).some(x=>x[0]<t+d&&t<x[1])}
+  const g=[];occ(k,null,1).forEach(o=>{if(o[0]>s)g.push([s,Math.min(o[0],e)]);s=Math.max(s,o[1])});if(e>s)g.push([s,e]);return g.filter(x=>x[1]-x[0]>=30)}
+function fits(k,t,d,skip){const g=+D.gap||0;return !occ(k,skip,1).some(x=>x[0]<t+d+(x[2]==='a'?g:0)&&t<x[1])}
 const minDur=()=>Math.min(...D.sv.map(s=>s.d),D.step);
 
 /* estado */
@@ -339,7 +340,7 @@ V.inicio=()=>{const d=new Date(),dur0=homeSv?svOf(homeSv).d:D.step,nx=nextFree(d
   const lemb=hojeAp.find(a=>a.st==='marcado'&&a.t>=nm&&a.t-nm<=D.rem);
   const rec=hojeAp.reduce((s,a)=>s+paidOf(a),0);
   const svName=homeSv?svOf(homeSv).n:`horário padrão (${dur(D.step)})`;
-  return `<p class="hi">Olá, ${esc(D.name)}</p><h1>${DWL[d.getDay()][0].toUpperCase()+DWL[d.getDay()].slice(1)}, ${d.getDate()} de ${MOL[d.getMonth()].toLowerCase()}</h1>
+  return `${D.studio?'':`<section class="card sec"><h3>Como se chama seu estúdio?</h3><p class="h">Ele aparece no topo da agenda. Dá para mudar depois em Ajustes.</p><label class="f">Nome do estúdio<input data-f="studio" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label></section>`}<p class="hi">Olá, ${esc(D.name)}</p><h1>${DWL[d.getDay()][0].toUpperCase()+DWL[d.getDay()].slice(1)}, ${d.getDate()} de ${MOL[d.getMonth()].toLowerCase()}</h1>
   ${lemb?`<button class="bell" data-act="ap" data-id="${lemb.id}">${IC.bell}<span><b>${esc(lemb.n.split(' ')[0])} chega às ${hh(lemb.t)}</b><br><small>Lembrete: faltam ${lemb.t-nm} min · ${esc(svOf(lemb.sv).n)}</small></span></button>`:''}
   <section class="card hero"><span class="lab">Próxima vaga livre</span>
    ${f?`<div class="big">${rel(f.k)}, ${hh(f.t)}</div><div class="sub">${hh(f.t)} às ${hh(f.t+dur0)} · ${esc(svName)}</div>`:`<div class="big">Agenda cheia</div><div class="sub">Nenhuma vaga nos próximos 90 dias</div>`}
@@ -415,9 +416,10 @@ V.financeiro=()=>{if(!D.fin)return `<div class="empty"><b>Financeiro desligado</
 function liFin(a){return `<div class="li"><span class="gr"><button data-act="ap" data-id="${a.id}" style="text-align:left"><span class="nm">${esc(a.n)}</span><small>${dLab(a.date)} ${hh(a.t)} · ${esc(svOf(a.sv).n)}</small></button></span><span style="text-align:right"><span class="pr">${brl(a.p)}</span><br>${paidOf(a)>=a.p&&a.pg?`<button class="tag t-ok" data-act="ap" data-id="${a.id}">${esc(a.pg)} ✓</button>`:`<button class="btn sm" style="min-height:32px;margin-top:4px" data-act="ap" data-id="${a.id}">${paidOf(a)?'Receber resto':'Marcar pago'}</button>`}</span></div>`}
 
 V.ajustes=()=>`
-<section class="card sec"><h3>Seu perfil</h3><label class="f">Seu nome<input data-f="name" value="${esc(D.name)}"></label></section>
+<section class="card sec"><h3>Seu estúdio</h3><label class="f">Nome do estúdio<input data-f="studio" value="${esc(D.studio||'')}" placeholder="Ex.: Estúdio de Unhas da Ju" maxlength="60"></label><label class="f">Seu nome<input data-f="name" value="${esc(D.name)}"></label></section>
 <section class="card sec"><h3>Horário de atendimento</h3><div class="g2"><label class="f">Começo<input type="time" data-f="start" value="${D.start}"></label><label class="f">Fim<input type="time" data-f="end" value="${D.end}"></label></div>
- <span class="lab">Intervalo padrão entre horários</span><div class="chips">${[30,60,90].map(v=>`<button class="chip ${D.step===v?'on':''}" data-act="step" data-v="${v}">${dur(v)}</button>`).join('')}</div></section>
+ <span class="lab">Pausa entre uma cliente e outra</span><p class="h">Tempo livre que a agenda guarda depois de cada atendimento, para limpar a mesa ou descansar.</p><div class="chips">${[0,10,15,30,60].map(v=>`<button class="chip ${(+D.gap||0)===v?'on':''}" data-act="gap" data-v="${v}">${v?dur(v):'Sem pausa'}</button>`).join('')}</div>
+ <span class="lab">Horário padrão</span><p class="h">Tamanho da vaga quando você não escolhe um serviço. Não é pausa.</p><div class="chips">${[30,45,60,90].map(v=>`<button class="chip ${D.step===v?'on':''}" data-act="step" data-v="${v}">${dur(v)}</button>`).join('')}</div></section>
 <section class="card sec"><h3>Dias de atendimento</h3><p class="h">Os dias apagados ficam como folga na agenda.</p><div class="wdg">${[1,2,3,4,5,6,0].map(w=>`<button class="chip ${D.days.includes(w)?'on':''}" data-act="wd" data-v="${w}">${DW[w]}</button>`).join('')}</div></section>
 <section class="card sec"><h3>Serviços e duração</h3><p class="h">Cada serviço ocupa o tempo que você marcar aqui.</p>
  ${D.sv.map(s=>`<div class="svr"><input aria-label="Nome do serviço" data-svf="n" data-id="${s.id}" value="${esc(s.n)}"><select aria-label="Duração" data-svf="d" data-id="${s.id}">${[15,30,45,60,75,90,120,150,180,240].map(v=>`<option value="${v}" ${s.d===v?'selected':''}>${dur(v)}</option>`).join('')}</select><input aria-label="Preço" inputmode="decimal" data-svf="p" data-id="${s.id}" value="${s.p}"><button class="x" data-act="rmsv" data-id="${s.id}" aria-label="Remover">×</button></div>`).join('')}
@@ -494,7 +496,7 @@ $('#notif').onclick=e=>{e.currentTarget.classList.remove('show');detail(e.curren
 
 /* navegação */
 const VIEWS=Object.keys(TT);
-function render(){$('#ttl').textContent=view==='inicio'?'Minha agenda':TT[view];$('#main').innerHTML=V[view]();
+function render(){$('#ttl').textContent=view==='inicio'?(D.studio||'Minha agenda'):TT[view];$('#main').innerHTML=V[view]();
   $('#gear').innerHTML=view==='ajustes'?IC.l:$('#gear').dataset.g;$('#gear').setAttribute('aria-label',view==='ajustes'?'Voltar':'Ajustes');
   document.querySelectorAll('#tabs [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===view))}
 $('#gear').dataset.g=$('#gear').innerHTML;
@@ -535,6 +537,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
   case 'blkx':{const x=D.bl.find(z=>z.id===id);open(`${head('Horário fechado')}<p><b>${esc(x.m||'Fechado')}</b><br>${x.wd!=null?'Toda '+DWL[x.wd]:dLab(x.date)} · ${hh(toM(x.f))} às ${hh(toM(x.to))}</p><button class="btn danger" style="width:100%" data-act="rmblk" data-id="${id}">Reabrir esse horário</button>`);break}
   case 'rmblk':D.bl=D.bl.filter(z=>z.id!==id);save();close();render();toast('Horário reaberto');break;
   case 'step':D.step=+b.dataset.v;save();render();break;
+  case 'gap':D.gap=+b.dataset.v;save();render();break;
   case 'rem':D.rem=+b.dataset.v;save();render();break;
   case 'wd':{const v=+b.dataset.v;D.days=D.days.includes(v)?D.days.filter(x=>x!==v):[...D.days,v];save();render();break}
   case 'addsv':D.sv.push({id:'s'+Date.now(),n:'Novo serviço',d:60,p:0});save();render();break;
@@ -543,7 +546,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
   case 'testrem':{const p=D.ap.filter(x=>x.st==='marcado'&&(x.date>today()||(x.date===today()&&x.t>=nowM()))).sort((x,y)=>x.date.localeCompare(y.date)||x.t-y.t)[0];if(p)notify(p);else toast('Nenhuma cliente marcada');break}
   case 'sair':if(b.dataset.arm){sair()}else{b.dataset.arm=1;b.textContent='Toque de novo para sair'}break}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(toM(D.end)<=toM(D.start))toast('O fim precisa ser depois do começo');save();if(t.dataset.f!=='name')render()}
+  if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(toM(D.end)<=toM(D.start))toast('O fim precisa ser depois do começo');save();if(t.dataset.f==='studio'){D.studio=t.value.trim();save();if(view==='inicio')render();else $('#ttl').textContent=TT[view]}else if(t.dataset.f!=='name')render()}
   else if(t.dataset.svf){const s=D.sv.find(x=>x.id===t.dataset.id);s[t.dataset.svf]=t.dataset.svf==='n'?t.value:+String(t.value).replace(',','.')||0;save()}
   else if(t.dataset.tp){D.tp[t.dataset.tp]=t.value;save()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
@@ -562,7 +565,7 @@ A.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ir){A.querySelectorAll('.err').forEach(x=>x.textContent='');const em=A.querySelector('[data-m]:not([hidden]) input[type=email]');tela(b.dataset.ir);const ne=A.querySelector(`[data-m="${b.dataset.ir}"] input[type=email]`);if(em&&ne&&!ne.value)ne.value=em.value}});
 async function envia(f,fn){const bt=f.querySelector('button[type=submit]'),er=f.querySelector('.err');er.textContent='';bt.disabled=true;try{await fn(er)}catch(x){er.textContent=msgErro(x)}bt.disabled=false}
 $('#fEntrar').addEventListener('submit',e=>{e.preventDefault();envia(e.target,async()=>{const{error}=await SB.auth.signInWithPassword({email:$('#eEmail').value.trim(),password:$('#ePass').value});if(error)throw error})});
-$('#fCriar').addEventListener('submit',e=>{e.preventDefault();envia(e.target,async()=>{const email=$('#cEmail').value.trim();const{data,error}=await SB.auth.signUp({email,password:$('#cPass').value,options:{emailRedirectTo:back}});if(error)throw error;
+$('#fCriar').addEventListener('submit',e=>{e.preventDefault();envia(e.target,async()=>{const email=$('#cEmail').value.trim();const studio=$('#cStudio').value.trim();const{data,error}=await SB.auth.signUp({email,password:$('#cPass').value,options:{emailRedirectTo:back,data:studio?{estudio:studio}:{}}});if(error)throw error;
   if(data.user&&data.user.identities&&!data.user.identities.length)throw{message:'User already registered'};
   if(!data.session)aviso('Confira seu e-mail',`Mandamos um link para ${email}. Abra o e-mail e toque no link para ativar sua conta. Se não achar, olhe no spam.`)})});
 $('#fEsq').addEventListener('submit',e=>{e.preventDefault();envia(e.target,async()=>{const email=$('#sEmail').value.trim();const{error}=await SB.auth.resetPasswordForEmail(email,{redirectTo:back});if(error)throw error;
@@ -576,7 +579,7 @@ async function entrou(s){if(!s){D=null;UID=null;tela('entrar');return}
   let local=null,pend=false;try{local=JSON.parse(localStorage.getItem(cacheK()));pend=localStorage.getItem(cacheK()+'.ok')==='0'}catch(e){}
   const{data,error}=await SB.from('agenda_beleza').select('dados').eq('user_id',UID).maybeSingle();
   if(error&&!local){aviso('Sem conexão','Não consegui abrir sua agenda agora. Confira a internet e abra de novo.');UID=null;return}
-  if(pend&&local)D=local;else if(data&&data.dados&&data.dados.ap)D=data.dados;else if(local&&local.ap)D=local;else{D=novo();D.name=(EMAIL.split('@')[0]||'').replace(/[._\d]+/g,' ').trim().replace(/^./,c=>c.toUpperCase())}
+  if(pend&&local)D=local;else if(data&&data.dados&&data.dados.ap)D=data.dados;else if(local&&local.ap)D=local;else{D=novo();D.name=(EMAIL.split('@')[0]||'').replace(/[._\d]+/g,' ').trim().replace(/^./,c=>c.toUpperCase());D.studio=(s.user.user_metadata&&s.user.user_metadata.estudio)||'';D.gap=0}
   if(!data||pend)save();
   tela(null);go(location.hash.slice(1)||'inicio')}
 SB.auth.onAuthStateChange((ev,s)=>{
