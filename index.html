@@ -359,6 +359,7 @@ const isOpen=k=>D.days.includes(parse(k).getDay());
 function occ(k,skip,pz){const wd=parse(k).getDay(),o=[],g=pz?(+D.gap||0):0;
   D.ap.forEach(a=>{if(a.date===k&&!GONE(a)&&a.id!==skip)o.push([a.t,a.t+a.d+g,'a',a])});
   D.bl.forEach(b=>{if(b.date===k||(b.wd!=null&&b.wd===wd))o.push([toM(b.f),toM(b.to),'b',b])});
+  const L=D.lunch;if(L&&L.f&&L.to&&toM(L.to)>toM(L.f))o.push([toM(L.f),toM(L.to),'b',{id:'almoco',m:'Almoço',f:L.f,to:L.to}]);
   return o.sort((x,y)=>x[0]-y[0])}
 function slots(k,d,skip){if(!isOpen(k)||k<today())return[];const s=toM(D.start),e=toM(D.end),o=occ(k,skip,1),g=+D.gap||0,r=[];
   d=Math.max(5,+d||0);const lim=k===today()?nowM():-1;let t=s;
@@ -486,6 +487,8 @@ V.ajustes=()=>`
 <section class="card sec"><h3>Cor do aplicativo</h3><p class="h">Escolha uma cor pronta ou toque na gotinha para usar qualquer cor. O texto dos botões fica claro ou escuro sozinho para dar leitura.</p>
  <div class="cores">${CORES.map(([n,c])=>`<button class="cor ${corAtual()===c?'on':''}" data-act="cor" data-v="${c}" aria-label="Cor ${n}"><i style="background:${c}"></i>${n}</button>`).join('')}<label class="cor gota ${CORES.some(x=>x[1]===corAtual())?'':'on'}"><i>${IC.gota}<input type="color" data-cor="1" value="${corAtual()}" aria-label="Escolher outra cor"></i>Outra cor</label></div></section>
 <section class="card sec"><h3>Horário de atendimento</h3><div class="g2"><label class="f">Começo<input type="time" data-f="start" value="${D.start}"></label><label class="f">Fim<input type="time" data-f="end" value="${D.end}"></label></div>
+ <span class="lab">Horário de almoço</span><p class="h">Vale para todos os dias de atendimento. Nenhuma vaga invade o almoço, e os horários recomeçam quando ele termina.</p><div class="chips"><button class="chip ${D.lunch?'':'on'}" data-act="lunch" data-v="0">Sem almoço</button><button class="chip ${D.lunch?'on':''}" data-act="lunch" data-v="1">Tenho almoço</button></div>
+ ${D.lunch?`<div class="g2"><label class="f">Saio às<input type="time" data-lf="f" value="${D.lunch.f}"></label><label class="f">Volto às<input type="time" data-lf="to" value="${D.lunch.to}"></label></div>`:''}
  <span class="lab">Pausa entre uma cliente e outra</span><p class="h">Tempo livre que a agenda guarda depois de cada atendimento, para limpar a mesa ou descansar.</p><div class="chips">${[0,10,15,30,60].map(v=>`<button class="chip ${(+D.gap||0)===v?'on':''}" data-act="gap" data-v="${v}">${v?dur(v):'Sem pausa'}</button>`).join('')}</div>
  <span class="lab">Horário padrão</span><p class="h">Tamanho da vaga quando você não escolhe um serviço. Sem horário padrão, a agenda usa o serviço mais curto. As vagas de cada serviço seguem a duração dele, começando no início do expediente e recomeçando depois do almoço ou de outro bloqueio.</p><div class="chips">${[0,30,45,60,90,120].map(v=>`<button class="chip ${(+D.step||0)===v?'on':''}" data-act="step" data-v="${v}">${v?dur(v):'Sem horário padrão'}</button>`).join('')}</div></section>
 <section class="card sec"><h3>Dias de atendimento</h3><p class="h">Os dias apagados ficam como folga na agenda.</p><div class="wdg">${[1,2,3,4,5,6,0].map(w=>`<button class="chip ${D.days.includes(w)?'on':''}" data-act="wd" data-v="${w}">${DW[w]}</button>`).join('')}</div></section>
@@ -636,10 +639,12 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
   case 'fper':fper=b.dataset.p;render();break;
   case 'enfin':D.fin=true;save();render();break;
   case 'blk':blk(b.dataset.k);break;
-  case 'blkx':{const x=D.bl.find(z=>z.id===id);open(`${head('Horário fechado')}<p><b>${esc(x.m||'Fechado')}</b><br>${x.wd!=null?'Toda '+DWL[x.wd]:dLab(x.date)} · ${hh(toM(x.f))} às ${hh(toM(x.to))}</p><button class="btn danger" style="width:100%" data-act="rmblk" data-id="${id}">Reabrir esse horário</button>`);break}
+  case 'blkx':{if(id==='almoco'){open(`${head('Almoço')}<p>${hh(toM(D.lunch.f))} às ${hh(toM(D.lunch.to))}, todos os dias de atendimento.</p><button class="btn" style="width:100%" data-act="goaj">Mudar em Ajustes</button>`);break}const x=D.bl.find(z=>z.id===id);open(`${head('Horário fechado')}<p><b>${esc(x.m||'Fechado')}</b><br>${x.wd!=null?'Toda '+DWL[x.wd]:dLab(x.date)} · ${hh(toM(x.f))} às ${hh(toM(x.to))}</p><button class="btn danger" style="width:100%" data-act="rmblk" data-id="${id}">Reabrir esse horário</button>`);break}
   case 'rmblk':D.bl=D.bl.filter(z=>z.id!==id);save();close();render();toast('Horário reaberto');break;
   case 'step':D.step=+b.dataset.v;save();render();break;
   case 'gap':D.gap=+b.dataset.v;save();render();break;
+  case 'goaj':close();go('ajustes');break;
+  case 'lunch':D.lunch=+b.dataset.v?(D.lunch||{f:'12:00',to:'13:00'}):null;save();render();break;
   case 'rem':D.rem=+b.dataset.v;save();render();break;
   case 'wd':{const v=+b.dataset.v;D.days=D.days.includes(v)?D.days.filter(x=>x!==v):[...D.days,v];save();render();break}
   case 'addsv':D.sv.push({id:'s'+Date.now(),n:'Novo serviço',d:60,p:0});save();render();break;
@@ -654,6 +659,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.cor){D.cor=t.value.toLowerCase()===COR0?'':t.value.toLowerCase();tema();save();render()}
   else if(t.dataset.f){if((t.dataset.f==='start'||t.dataset.f==='end')&&!t.value)return;D[t.dataset.f]=t.value;if(toM(D.end)<=toM(D.start))toast('O fim precisa ser depois do começo');save();if(t.dataset.f==='studio'){D.studio=t.value.trim();save();if(view==='inicio')render();else ttl()}if(t.dataset.f==='studio'||t.dataset.f==='name'){const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}else if(t.dataset.f!=='name')render()}
   else if(t.dataset.svf){const s=D.sv.find(x=>x.id===t.dataset.id);s[t.dataset.svf]=t.dataset.svf==='n'?t.value:+String(t.value).replace(',','.')||0;save()}
+  else if(t.dataset.lf&&D.lunch){if(!t.value)return;const n={...D.lunch,[t.dataset.lf]:t.value};if(toM(n.to)<=toM(n.f)){toast('A volta precisa ser depois da saída');render();return}D.lunch=n;save();render()}
   else if(t.dataset.tp){D.tp[t.dataset.tp]=t.value;save()}
   else if(t.dataset.sig){D.sig=t.value;save();const v=$('#sigv');if(v)v.textContent=assina('')||'sem assinatura'}});
 document.addEventListener('input',e=>{const t=e.target;
