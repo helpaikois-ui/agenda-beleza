@@ -111,7 +111,7 @@ body:has(#auth:not([hidden])) main>section,body:has(#auth:not([hidden])) nav{dis
 <header><div class="wrap"><div><img class="brand" src="logo.webp" alt="Yuri Maquiagens e Utilidades"><span class="loja" id="loja">Loja de Belford Roxo</span><h1 id="hello">Bom dia</h1><div class="sub" id="today"></div></div><img class="arte" src="arte.webp" alt="Maquiagens e panelas cor de rosa"></div></header>
 <main class="wrap">
 <div class="alert" id="modeNote" hidden></div>
-<div id="auth" hidden><div class="card" style="max-width:420px;margin:0 auto"><h2>Entrar na escala</h2>
+<div id="auth"><div class="card" style="max-width:420px;margin:0 auto"><h2>Entrar na escala</h2>
 <form id="fA"><label>E-mail<input type="email" id="aEmail" required autocomplete="email"></label><label>Senha<input type="password" id="aPass" required minlength="6" autocomplete="current-password"></label><button class="btn" id="aBtn">Entrar</button></form>
 <p class="empty" id="aMsg" role="status"></p><div class="grid2"><button type="button" class="btn sec sm" id="aToggle">Primeira vez? Criar conta</button><button type="button" class="btn sec sm" id="aForgot">Esqueci a senha</button></div></div></div>
 
@@ -165,6 +165,7 @@ body:has(#auth:not([hidden])) main>section,body:has(#auth:not([hidden])) nav{dis
 <label>Domingos e feriados<input id="cD"></label>
 <label>As folgas começam a contar em<input type="date" id="cI"></label>
 <button class="btn">Salvar</button></form></div>
+<p class="empty" id="who" style="text-align:center;margin:0 0 6px"></p>
 <button class="btn sec" id="logout" style="width:100%">Sair da conta</button>
 </section>
 </main>
@@ -288,7 +289,7 @@ function renderAdj(){
 }
 
 /* Armazenamento: Supabase, um registro por usuária */
-const SB=supabase.createClient('https://xlzjhrwpjvrfhksjoxsa.supabase.co','sb_publishable_Q4YiOTbuf-RVGiouBme4Hw_tuNRL-t4');
+const SB=supabase.createClient('https://xlzjhrwpjvrfhksjoxsa.supabase.co','sb_publishable_Q4YiOTbuf-RVGiouBme4Hw_tuNRL-t4',{auth:{storageKey:'escala-loja-auth',persistSession:true,autoRefreshToken:true}});
 const LS='escala-yuri-v1';let uid=null,timer=null,loaded=false;
 function note(t){$('modeNote').textContent=t;$('modeNote').hidden=!t}
 function apply(d){S.emps=d.emps||{};S.exc=d.exc||{};S.fer=d.fer||{};S.pres=d.pres||{};Object.assign(S.cfg,d.cfg||{})}
@@ -297,7 +298,7 @@ function sync(){cache();if(!loaded)return;clearTimeout(timer);timer=setTimeout(a
 store={save:sync,del:sync};
 function put(c,id,o){if(o)S[c][id]=o;else delete S[c][id];render();sync()}
 async function start(user){
- uid=user.id;$('auth').hidden=true;
+ uid=user.id;$('auth').hidden=true;$('who').textContent='Conectada como '+(user.email||'');
  try{const c=JSON.parse(localStorage.getItem(LS+'-'+uid)||'null');if(c){apply(c);render()}}catch(e){}
  const{data,error}=await SB.from('escala_loja').select('dados').eq('user_id',uid).maybeSingle();
  if(error){note('Sem conexão. Mostrando a última cópia salva neste aparelho.');return}
@@ -306,7 +307,7 @@ async function start(user){
  loaded=true;cache();render();
 }
 SB.auth.getSession().then(({data})=>{if(data.session)start(data.session.user);else $('auth').hidden=false});
-SB.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){uid=null;loaded=false;$('auth').hidden=false}});
+SB.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){uid=null;loaded=false;S.emps={};S.exc={};S.pres={};S.fer={};render();$('auth').hidden=false}});
 let mode='in';
 $('aToggle').onclick=()=>{mode=mode==='in'?'up':'in';$('aBtn').textContent=mode==='in'?'Entrar':'Criar conta';$('aToggle').textContent=mode==='in'?'Primeira vez? Criar conta':'Já tenho conta';$('aMsg').textContent=''};
 $('fA').addEventListener('submit',async ev=>{ev.preventDefault();const email=$('aEmail').value.trim(),password=$('aPass').value;$('aMsg').textContent='Aguarde...';
